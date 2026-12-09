@@ -54,10 +54,10 @@
 
 
   /* ---------- state ---------- */
-  var VERSION = 22, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
+  var VERSION = 23, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
   var UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' };
   try { var u0 = JSON.parse(localStorage.getItem('gabi-day-ui') || 'null'); if (u0) { for (var k0 in u0) UI[k0] = u0[k0]; } } catch (e) {}
-  if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen', 'camera'].indexOf(UI.view) < 0) UI.view = 'home';
+  if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen', 'camera', 'inq'].indexOf(UI.view) < 0) UI.view = 'home';
   if (['overview', 'now', 'fam', 'shots', 'where', 'contacts', 'notes', 'big', 'prep'].indexOf(UI.tab) < 0) UI.tab = 'overview';
   try { var a0 = localStorage.getItem('gabi-day-alert'); if (a0 != null) ALERT = +a0 || 0; } catch (e) {}
   function saveUI() { try { localStorage.setItem('gabi-day-ui', JSON.stringify(UI)); } catch (e) {} }
@@ -116,7 +116,7 @@
       var t = ['where', 'contacts', 'notes', 'prep'].indexOf(UI.tab) >= 0 ? 'more' : UI.tab === 'big' ? 'now' : UI.tab;
       tb.innerHTML = WED_TABS.map(function (x) { return '<button class="tab" data-wtab="' + x[0] + '"' + (t === x[0] ? ' aria-current="page"' : '') + '><span class="ti">' + svg(x[2]) + '</span>' + x[1] + '</button>'; }).join('');
     } else {
-      var name = { home: 'Home', weddings: 'Weddings', sync: 'Sync with main app', settings: 'Settings', listen: 'Listen & take notes', camera: 'Camera settings' }[UI.view] || 'Home';
+      var name = { home: 'Home', weddings: 'Weddings', sync: 'Sync with main app', settings: 'Settings', listen: 'Listen & take notes', camera: 'Camera settings', inq: 'New inquiry' }[UI.view] || 'Home';
       hd.innerHTML = '<div class="bar"><span class="ttl" style="padding-left:6px">' + name + '</span><span class="clock" id="clock">' + clockNow() + '</span></div>';
       tb.innerHTML = HOME_TABS.map(function (x) { return '<button class="tab" data-view="' + x[0] + '"' + (UI.view === x[0] ? ' aria-current="page"' : '') + '><span class="ti">' + svg(x[2]) + '</span>' + x[1] + '</button>'; }).join('');
     }
@@ -157,6 +157,7 @@
       h += '<div class="card"><p class="sub" style="margin-top:0;font-size:17px">Load your next wedding when you’re ready.</p><div class="btns"><button class="btn dark" data-act="load">Load weddings</button></div></div>';
     }
     var nc = CALLS.length; h += '<button class="card" data-view="listen" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">🎧</span><span style="flex:1"><b style="font-size:17px">Listen & take notes</b><br><span class="hint" style="margin:0">' + (REC.on ? '<b style="color:var(--warn)">● Recording now</b>' : nc ? nc + ' recording' + (nc === 1 ? '' : 's') + ' on this phone · Sync to get notes' : 'For calls on speaker and meetings. Claude writes the notes.') + '</span></span><span class="chev">›</span></button>';
+    var ni = INQ.length; h += '<button class="card" data-view="inq" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">📸</span><span style="flex:1"><b style="font-size:17px">New inquiry</b><br><small class="hint">' + (ni ? ni + ' saved · sent to your main app when you Sync' : 'Add a screenshot or paste a message. Claude fills it in and writes your reply in your main app.') + '</small></span><span style="color:var(--icon)">›</span></button>';
     h += '<button class="card" data-view="camera" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">📷</span><span style="flex:1"><b style="font-size:17px">Camera settings</b><br><span class="hint" style="margin:0">Your Sony a7 III and a7 IV cheat sheet, works with no signal</span></span><span class="chev">›</span></button>';
     var locs = [];
     up.slice(0, 6).forEach(function (D) { (D.stops || []).forEach(function (x) { if (x.addr && locs.length < 8) locs.push({ addr: x.addr, name: x.name, couple: D.couple }); }); });
@@ -366,10 +367,10 @@
   function photosOf(wid) { return PHOTOS[wid] || []; }
   function loadPhotos(wid) { if (PHOTOS[wid]) return Promise.resolve(PHOTOS[wid]); return get('photos:' + wid).then(function (a) { PHOTOS[wid] = Array.isArray(a) ? a : []; return PHOTOS[wid]; }); }
   function savePhotos(wid) { return put('photos:' + wid, PHOTOS[wid] || []); }
-  function shrink(file) {
+  function shrink(file, mx0) {
     return new Promise(function (res, rej) {
       var r = new FileReader(); r.onerror = rej;
-      r.onload = function () { var im = new Image(); im.onerror = rej; im.onload = function () { var mx = 1280, sc = Math.min(1, mx / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res({ data: c.toDataURL('image/jpeg', 0.72), w: c.width, h: c.height }); }; im.src = r.result; };
+      r.onload = function () { var im = new Image(); im.onerror = rej; im.onload = function () { var mx = mx0 || 1280, sc = Math.min(1, mx / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res({ data: c.toDataURL('image/jpeg', 0.72), w: c.width, h: c.height }); }; im.src = r.result; };
       r.readAsDataURL(file);
     });
   }
@@ -430,13 +431,14 @@
       h = ({ overview: vOverview, now: vTimeline, where: vWhere, fam: vFam, shots: vShots, contacts: vContacts, notes: vNotes, big: vBig, prep: vPrep }[UI.tab] || vOverview)(D, S);
     } else {
       if (UI.view === 'wedding') UI.view = 'home';
-      h = ({ home: vHome, weddings: vWeddings, sync: vSync, settings: vSettings, listen: vListen, camera: vCamera }[UI.view] || vHome)();
+      h = ({ home: vHome, weddings: vWeddings, sync: vSync, settings: vSettings, listen: vListen, camera: vCamera, inq: vInq }[UI.view] || vHome)();
     }
     m.innerHTML = h;
     document.getElementById('sh').innerHTML = UI.photo && D && UI.view === 'wedding' ? photoSheet(D, UI.photo) : (SHEET && D && UI.view === 'wedding' ? sheetHtml(D) : '');
     if (D && UI.view === 'wedding' && !PHOTOS[D.id]) loadPhotos(D.id).then(function (a) { if (a.length && (UI.tab === 'notes' || UI.tab === 'overview')) render(true); });
     var qi = document.getElementById('q');
     if (qi) qi.addEventListener('input', function () { UI.q = qi.value; var D2 = cur(); if (!D2) return; document.getElementById('qres').innerHTML = searchHtml(D2, stOf(D2.id), UI.q); document.getElementById('shotbody').hidden = !!String(UI.q).trim(); });
+    var iqt = document.getElementById('inqt'); if (iqt) iqt.addEventListener('input', function () { INQD.text = iqt.value; saveInqD(); });
     var nt = document.getElementById('nt');
     if (nt) nt.addEventListener('input', function () { stOf(UI.wid).notes = nt.value; saveST(); });
     if (keep) window.scrollTo(0, y);
@@ -482,14 +484,15 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
       D.fam.forEach(function (x) { if (S.fam[x.id]) fam[x.id] = true; });
       if (Object.keys(shots).length || Object.keys(fam).length || String(S.notes || '').trim() || ph.length) out.weddings[D.id] = { couple: D.couple, shots: shots, fam: fam, notes: String(S.notes || ''), photos: ph };
     });
+    var iq = INQ.filter(function (x) { return Date.now() - x.at < 30 * 864e5; }); if (iq.length) out.inq = iq.map(function (x) { return { id: x.id, at: x.at, text: x.text, pics: x.pics }; });
     if (CALLS.length) out.calls = CALLS.map(function (c) { return { id: c.id, at: c.at, title: c.title, wid: c.wid, text: c.text, mins: c.mins }; });
-    if (!Object.keys(out.weddings).length && !CALLS.length) return null;
+    if (!Object.keys(out.weddings).length && !CALLS.length && !out.inq) return null;
     return lock(out, CODE, 'results');
     });
   }
   function sendBack2() {
     buildResults().then(function (text) {
-      if (!text) { toast('Nothing to send yet. Check off shots, add notes or record a call first.'); return; }
+      if (!text) { toast('Nothing to send yet. Check off shots, add notes, record a call or save an inquiry first.'); return; }
       var who = WEDS.filter(function (D) { var S = stOf(D.id); return Object.keys(S.done).length || Object.keys(S.fam).length || String(S.notes || '').trim(); }).map(function (D) { return String(D.couple).replace(/&/g, 'and').replace(/[\\/:*?"<>|]+/g, ' ').trim(); }); var name = 'Wedding Day checkmarks - ' + (who[0] || 'notes') + (who.length > 1 ? ' + ' + (who.length - 1) + ' more' : '') + ' - ' + stampNow() + '.gabiday';
       var file = new File([text], name, { type: 'application/octet-stream' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -656,6 +659,10 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     if (act === 'recdel') { var rid = b.dataset.id; if (confirm('Delete this recording from your phone? If you already synced, your main app keeps it.')) { CALLS = CALLS.filter(function (c) { return c.id !== rid; }); put('calls', CALLS); render(true); } return; }
     if (act === 'recopen') { UI.recOpen = UI.recOpen === b.dataset.id ? '' : b.dataset.id; render(true); return; }
     if (act === 'addphoto') { addPhoto(); return; }
+    if (act === 'inqpics') { inqPics(); return; }
+    if (act === 'inqpicdel') { INQD.pics.splice(+b.dataset.i, 1); saveInqD(); render(true); return; }
+    if (act === 'inqsave' || act === 'inqsync') { if (!String(INQD.text).trim() && !INQD.pics.length) { toast('Paste the message or add a screenshot first.'); return; } INQ.push({ id: 'iq' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), text: String(INQD.text).trim(), pics: INQD.pics.slice(0, 4) }); INQD = { text: '', pics: [] }; put('inq', INQ); saveInqD(); render(true); if (act === 'inqsync') syncNow(); else toast('Saved. Tap Sync to send it to your main app.'); return; }
+    if (act === 'inqdel') { if (confirm('Delete this inquiry from your phone? If you already synced, your main app has it.')) { INQ = INQ.filter(function (x) { return x.id !== b.dataset.id; }); put('inq', INQ); render(true); } return; }
     if (act === 'pinnow') { if (PIN) { PIN = false; try { localStorage.setItem('gabi-day-pin', '0'); } catch (x) {} if (navigator.serviceWorker) navigator.serviceWorker.ready.then(function (r) { return r.getNotifications({ tag: 'gabi-now' }); }).then(function (l) { (l || []).forEach(function (n) { n.close(); }); }).catch(function () {}); render(true); return; } try { Notification.requestPermission().then(function (p) { if (p === 'granted') { PIN = true; PINTXT = ''; try { localStorage.setItem('gabi-day-pin', '1'); } catch (x) {} pinNow(); toast('Pinned. It updates every 30 seconds while the app is open.'); } else toast('Allow notifications for this app first.'); render(true); }); } catch (x) {} return; }
     if (act === 'notify') { try { Notification.requestPermission().then(function () { render(true); }); } catch (x) {} return; }
     if (act === 'prepclear' && S) { if (confirm('Uncheck the packing and day-before lists for this wedding?')) { S.gear = {}; S.prep = {}; saveST(); render(true); } return; }
@@ -739,6 +746,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     var h = String(location.hash || '').replace('#', '').toLowerCase(); if (!h || !CODE) return false;
     try { history.replaceState(null, '', location.pathname); } catch (x) {}
     if (h === 'listen') { UI.view = 'listen'; }
+    else if (h === 'inquiry') { UI.view = 'inq'; takeShared(); }
     else if (h === 'today' || h === 'next') { var L = sorted().filter(function (D) { return D.date >= weddingDay(); }), D = L[0]; if (!D) { UI.view = 'home'; toast('No upcoming weddings on this phone.'); } else { UI.view = 'wedding'; UI.wid = D.id; UI.tab = isToday(D) ? 'big' : 'overview'; UI.group = null; UI.chose = weddingDay(); } }
     else if (h === 'sync') UI.view = 'sync';
     else if (h === 'home') UI.view = 'home';
@@ -746,10 +754,48 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     saveUI(); render(false); return true;
   }
   function shortcutsHtml() {
-    var L = [['listen', 'Start notes', 'Opens Listen & take notes'], ['today', 'Today’s wedding', 'Opens today’s wedding in Big view, or your next one'], ['sync', 'Sync weddings', 'Opens Sync']];
+    var L = [['listen', 'Start notes', 'Opens Listen & take notes'], ['today', 'Today’s wedding', 'Opens today’s wedding in Big view, or your next one'], ['sync', 'Sync weddings', 'Opens Sync'], ['inquiry', 'New inquiry', 'Opens New inquiry to add a screenshot or paste a message']];
     return '<div class="h2">Siri & Shortcuts</div><div class="card"><p class="hint" style="margin-top:0">Make a Shortcut for any of these, then say “Hey Siri, <i>name</i>” or add it to your Home or Lock Screen.</p>' +
       L.map(function (x) { return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span style="flex:1"><b>' + x[1] + '</b><br><small class="hint">' + x[2] + '</small></span><button class="btn" data-copy="' + e(BASE + '#' + x[0]) + '" style="width:auto;min-height:40px;font-size:15px">Copy link</button></div>'; }).join('') +
       '<p class="hint" style="margin-bottom:0"><b>How:</b> open the Shortcuts app → <b>+</b> → Add Action → <b>Open URLs</b> → paste the link → name it (like “Start notes”). On iPhone a Shortcut opens Safari, which keeps its own copy of the app: open this app in Safari once and pair it with the same code.</p></div>';
+  }
+  /* ---------- new inquiry: screenshot or pasted message, sent to the main app with Sync ---------- */
+  var INQ = [], INQD = { text: '', pics: [] };
+  function saveInqD() { put('inqdraft', INQD); }
+  function vInq() {
+    var ls = 0; try { ls = +localStorage.getItem('gabi-day-lastsync') || 0; } catch (x) {}
+    var h = '<h1 class="hello">New inquiry</h1><p class="sub">Add a screenshot of the email or DM, or paste the words. When you Sync, your main app reads it, fills in the inquiry (wedding or session) and writes your reply.</p>';
+    h += '<div class="card"><textarea id="inqt" rows="6" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;box-sizing:border-box" placeholder="Paste the message here (optional if you add a screenshot)">' + e(INQD.text) + '</textarea>';
+    if (INQD.pics.length) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + INQD.pics.map(function (d, i) { return '<div style="position:relative"><img src="' + d + '" alt="Screenshot ' + (i + 1) + '" style="width:72px;height:72px;object-fit:cover;border-radius:10px;display:block"><button class="btn" data-act="inqpicdel" data-i="' + i + '" aria-label="Remove screenshot" style="position:absolute;top:-6px;right:-6px;min-height:0;width:28px;height:28px;padding:0;border-radius:50%">✕</button></div>'; }).join('') + '</div>';
+    h += '<div class="btns" style="margin-top:12px">' + (INQD.pics.length < 4 ? '<button class="btn" data-act="inqpics">' + (INQD.pics.length ? 'Add another screenshot' : '📸 Add screenshots') + '</button>' : '') + '<button class="btn dark" data-act="inqsync">Save & sync now</button><button class="btn" data-act="inqsave">Save for later</button></div>';
+    h += '<p class="hint" style="margin-bottom:0">On Android you can also share a screenshot straight here: Share → Wedding Day.</p></div>';
+    if (INQ.length) h += '<div class="h2">Saved on this phone</div><div class="list">' + INQ.slice().reverse().map(function (x) { var t = String(x.text || '').split('\n')[0] || 'Screenshot'; return '<div class="li" style="display:flex;align-items:center;gap:10px"><span class="t" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + e(t.slice(0, 60)) + (x.pics && x.pics.length ? ' · 📸 ' + x.pics.length : '') + '<br><small class="hint">' + (ls > x.at ? 'Sent ✓ In your main app: Weddings → Inquiries → Check my phone' : 'Not sent yet · tap Sync') + '</small></span><button class="btn" data-act="inqdel" data-id="' + e(x.id) + '" aria-label="Delete" style="min-height:0;padding:6px 10px">✕</button></div>'; }).join('') + '</div><p class="hint">Saved inquiries are sent with every Sync for 30 days. Your main app skips ones it already read.</p>';
+    return h;
+  }
+  function inqPics() {
+    var inp = document.getElementById('file'); inp.value = ''; inp.accept = 'image/*'; inp.multiple = true;
+    inp.onchange = function () {
+      var fs = [].slice.call(inp.files || []); inp.accept = ''; inp.multiple = false; if (!fs.length) return;
+      Promise.all(fs.slice(0, 4 - INQD.pics.length).map(function (f) { return shrink(f, 2000); })).then(function (list) { list.forEach(function (x) { INQD.pics.push(x.data); }); saveInqD(); render(true); }, function () { toast('Could not read that picture.'); });
+    };
+    inp.click();
+  }
+  function takeShared() {
+    if (!('caches' in window)) return;
+    caches.open('gabi-share').then(function (c) {
+      return c.match('./shared-meta').then(function (m) {
+        if (!m) return;
+        return m.json().then(function (meta) {
+          var t = [meta.title, meta.text, meta.url].filter(function (x) { return x && String(x).trim(); }).join('\n');
+          if (t) INQD.text = (String(INQD.text).trim() ? INQD.text.trim() + '\n\n' : '') + t;
+          return Promise.all((meta.files || []).slice(0, 4).map(function (k) { return c.match('./shared-' + k).then(function (r) { return r ? r.blob() : null; }); }))
+            .then(function (bl) { return Promise.all(bl.filter(Boolean).slice(0, 4 - INQD.pics.length).map(function (b) { return shrink(b, 2000); })); })
+            .then(function (list) { list.forEach(function (x) { INQD.pics.push(x.data); }); })
+            .then(function () { return c.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return c.delete(k); })); }); })
+            .then(function () { saveInqD(); UI.view = 'inq'; render(true); toast('Added. Tap Save & sync now.'); });
+        });
+      });
+    }).catch(function () {});
   }
   /* ---------- camera cheat sheet (offline) ---------- */
 var CAM_SETUP={
@@ -871,7 +917,8 @@ var CAM_KNOW={
   /* ---------- start ---------- */
   if ('serviceWorker' in navigator) { var hadSW = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { try { r.update(); } catch (x) {} }).catch(function () {}); navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadSW && !REC.on && !document.querySelector('input:focus,textarea:focus')) location.reload(); hadSW = true; }); }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (x) {}
-  Promise.all([get('code'), get('weddings'), get('made'), get('state'), get('calls'), get('calldraft')]).then(function (r) {
+  Promise.all([get('code'), get('weddings'), get('made'), get('state'), get('calls'), get('calldraft'), get('inq'), get('inqdraft')]).then(function (r) {
+    INQ = Array.isArray(r[6]) ? r[6] : []; if (r[7] && typeof r[7] === 'object') INQD = { text: String(r[7].text || ''), pics: Array.isArray(r[7].pics) ? r[7].pics : [] };
     CALLS = Array.isArray(r[4]) ? r[4] : []; if (r[5] && r[5].text && String(r[5].text).trim()) { CALLS.push(r[5]); put('calls', CALLS); del('calldraft'); }
     CODE = r[0] || null; WEDS = Array.isArray(r[1]) ? r[1] : []; MADE = r[2] || ''; ST = r[3] || {};
     if (UI.view === 'wedding' && !cur()) { UI.view = 'home'; UI.wid = null; }
