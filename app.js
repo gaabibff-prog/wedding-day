@@ -54,7 +54,7 @@
 
 
   /* ---------- state ---------- */
-  var VERSION = 20, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
+  var VERSION = 21, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
   var UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' };
   try { var u0 = JSON.parse(localStorage.getItem('gabi-day-ui') || 'null'); if (u0) { for (var k0 in u0) UI[k0] = u0[k0]; } } catch (e) {}
   if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen'].indexOf(UI.view) < 0) UI.view = 'home';
@@ -295,7 +295,8 @@
     var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
     return '<div class="card" style="padding:14px 16px"><b>Alerts before each moment</b><p class="hint" style="margin:4px 0 10px">While the app is open: a sound, a vibration on Android, and a banner' + (perm === 'granted' ? ' plus a phone notification' : '') + '.</p><div class="chips" style="margin:0;padding:0;flex-wrap:wrap">' +
       [0, 5, 10, 15].map(function (n) { return '<button data-alert="' + n + '" aria-pressed="' + (ALERT === n) + '">' + (n ? n + ' min before' : 'Off') + '</button>'; }).join('') + '</div>' +
-      (perm === 'default' && ALERT ? '<div class="btns"><button class="btn" data-act="notify">Also show phone notifications</button></div>' : '') + '</div>';
+      (perm === 'default' && ALERT ? '<div class="btns"><button class="btn" data-act="notify">Also show phone notifications</button></div>' : '') +
+      ('Notification' in window ? '<div class="btns"><button class="btn" data-act="pinnow">' + (PIN ? '📌 Now & next pinned ✓' : '📌 Pin now & next as a notification') + '</button></div><p class="hint" style="margin:6px 0 0">Android shows it in your notifications and keeps it updated while the app is open. iPhone doesn’t allow pinned notifications.</p>' : '') + '</div>';
   }
   function famState(S, x) { return S.fam[x.id] ? 'done' : S.later[x.id] ? 'later' : 'todo'; }
   function vFam(D, S) {
@@ -652,6 +653,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     if (act === 'recdel') { var rid = b.dataset.id; if (confirm('Delete this recording from your phone? If you already synced, your main app keeps it.')) { CALLS = CALLS.filter(function (c) { return c.id !== rid; }); put('calls', CALLS); render(true); } return; }
     if (act === 'recopen') { UI.recOpen = UI.recOpen === b.dataset.id ? '' : b.dataset.id; render(true); return; }
     if (act === 'addphoto') { addPhoto(); return; }
+    if (act === 'pinnow') { if (PIN) { PIN = false; try { localStorage.setItem('gabi-day-pin', '0'); } catch (x) {} if (navigator.serviceWorker) navigator.serviceWorker.ready.then(function (r) { return r.getNotifications({ tag: 'gabi-now' }); }).then(function (l) { (l || []).forEach(function (n) { n.close(); }); }).catch(function () {}); render(true); return; } try { Notification.requestPermission().then(function (p) { if (p === 'granted') { PIN = true; PINTXT = ''; try { localStorage.setItem('gabi-day-pin', '1'); } catch (x) {} pinNow(); toast('Pinned. It updates every 30 seconds while the app is open.'); } else toast('Allow notifications for this app first.'); render(true); }); } catch (x) {} return; }
     if (act === 'notify') { try { Notification.requestPermission().then(function () { render(true); }); } catch (x) {} return; }
     if (act === 'prepclear' && S) { if (confirm('Uncheck the packing and day-before lists for this wedding?')) { S.gear = {}; S.prep = {}; saveST(); render(true); } return; }
     if (act === 'load') { loadWeddings(); return; }
@@ -797,6 +799,19 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     });
   }
   setInterval(checkAlerts, 20000);
+  /* ---------- pinned now & next (Android) ---------- */
+  var PIN = false, PINTXT = ''; try { PIN = localStorage.getItem('gabi-day-pin') === '1'; } catch (x) {}
+  function pinNow() {
+    if (!PIN || !('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
+    var D = WEDS.filter(function (x) { return isToday(x); })[0]; if (!D) return;
+    var S = stOf(D.id), T = sched(D, S).t, m = nowMin(D), c = -1;
+    T.forEach(function (b, i) { if (m >= b.s && m < b.s + Math.max(b.d, 1)) c = i; });
+    var nx = -1; T.forEach(function (b, i) { if (nx < 0 && b.s > m) nx = i; });
+    var body = (c >= 0 ? 'Now: ' + D.tl[c].label + ' (until ' + f12(T[c].s + T[c].d) + ')' : 'Between moments') + (nx >= 0 ? '\nNext: ' + D.tl[nx].label + ' at ' + f12(T[nx].s) + ' · in ' + (T[nx].s - m) + ' min' : '\nThat was the last moment. Great job!');
+    if (body === PINTXT) return; PINTXT = body;
+    navigator.serviceWorker.ready.then(function (r) { r.showNotification(D.couple, { body: body, tag: 'gabi-now', silent: true, renotify: false, requireInteraction: true, icon: 'icons/icon-192.png' }); }).catch(function () {});
+  }
+  setInterval(pinNow, 30000);
   document.addEventListener('pointerdown', beepInit, { once: true, capture: true });
 
   /* ---------- start ---------- */
