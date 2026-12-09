@@ -54,10 +54,10 @@
 
 
   /* ---------- state ---------- */
-  var VERSION = 21, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
+  var VERSION = 22, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
   var UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' };
   try { var u0 = JSON.parse(localStorage.getItem('gabi-day-ui') || 'null'); if (u0) { for (var k0 in u0) UI[k0] = u0[k0]; } } catch (e) {}
-  if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen'].indexOf(UI.view) < 0) UI.view = 'home';
+  if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen', 'camera'].indexOf(UI.view) < 0) UI.view = 'home';
   if (['overview', 'now', 'fam', 'shots', 'where', 'contacts', 'notes', 'big', 'prep'].indexOf(UI.tab) < 0) UI.tab = 'overview';
   try { var a0 = localStorage.getItem('gabi-day-alert'); if (a0 != null) ALERT = +a0 || 0; } catch (e) {}
   function saveUI() { try { localStorage.setItem('gabi-day-ui', JSON.stringify(UI)); } catch (e) {} }
@@ -116,7 +116,7 @@
       var t = ['where', 'contacts', 'notes', 'prep'].indexOf(UI.tab) >= 0 ? 'more' : UI.tab === 'big' ? 'now' : UI.tab;
       tb.innerHTML = WED_TABS.map(function (x) { return '<button class="tab" data-wtab="' + x[0] + '"' + (t === x[0] ? ' aria-current="page"' : '') + '><span class="ti">' + svg(x[2]) + '</span>' + x[1] + '</button>'; }).join('');
     } else {
-      var name = { home: 'Home', weddings: 'Weddings', sync: 'Sync with main app', settings: 'Settings', listen: 'Listen & take notes' }[UI.view] || 'Home';
+      var name = { home: 'Home', weddings: 'Weddings', sync: 'Sync with main app', settings: 'Settings', listen: 'Listen & take notes', camera: 'Camera settings' }[UI.view] || 'Home';
       hd.innerHTML = '<div class="bar"><span class="ttl" style="padding-left:6px">' + name + '</span><span class="clock" id="clock">' + clockNow() + '</span></div>';
       tb.innerHTML = HOME_TABS.map(function (x) { return '<button class="tab" data-view="' + x[0] + '"' + (UI.view === x[0] ? ' aria-current="page"' : '') + '><span class="ti">' + svg(x[2]) + '</span>' + x[1] + '</button>'; }).join('');
     }
@@ -157,6 +157,7 @@
       h += '<div class="card"><p class="sub" style="margin-top:0;font-size:17px">Load your next wedding when you’re ready.</p><div class="btns"><button class="btn dark" data-act="load">Load weddings</button></div></div>';
     }
     var nc = CALLS.length; h += '<button class="card" data-view="listen" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">🎧</span><span style="flex:1"><b style="font-size:17px">Listen & take notes</b><br><span class="hint" style="margin:0">' + (REC.on ? '<b style="color:var(--warn)">● Recording now</b>' : nc ? nc + ' recording' + (nc === 1 ? '' : 's') + ' on this phone · Sync to get notes' : 'For calls on speaker and meetings. Claude writes the notes.') + '</span></span><span class="chev">›</span></button>';
+    h += '<button class="card" data-view="camera" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">📷</span><span style="flex:1"><b style="font-size:17px">Camera settings</b><br><span class="hint" style="margin:0">Your Sony a7 III and a7 IV cheat sheet, works with no signal</span></span><span class="chev">›</span></button>';
     var locs = [];
     up.slice(0, 6).forEach(function (D) { (D.stops || []).forEach(function (x) { if (x.addr && locs.length < 8) locs.push({ addr: x.addr, name: x.name, couple: D.couple }); }); });
     if (locs.length) {
@@ -414,7 +415,7 @@
       '<div class="btns"><button class="btn link" data-act="prepclear">Uncheck all</button></div>';
   }
   function sheetHtml(D) {
-    var items = [['big', 'clock', 'Big view & alerts', 'Now, next and minutes left'], ['where', 'pin', 'Places', 'Where to be & when, with Maps'], ['prep', 'list', 'Packing & day before', 'Gear and night-before checklist'], ['contacts', 'phone', 'Contacts', 'Call or text'], ['notes', 'note', 'Notes', 'Quick notes for later']];
+    var items = [['camera', 'camera', 'Camera settings', 'Sony a7 III and a7 IV, offline'], ['big', 'clock', 'Big view & alerts', 'Now, next and minutes left'], ['where', 'pin', 'Places', 'Where to be & when, with Maps'], ['prep', 'list', 'Packing & day before', 'Gear and night-before checklist'], ['contacts', 'phone', 'Contacts', 'Call or text'], ['notes', 'note', 'Notes', 'Quick notes for later']];
     return '<div class="sheet" data-sheetbg="1"><div><div style="display:flex;align-items:center;margin-bottom:10px"><h3>Wedding tools</h3><button class="ib" data-sheet="0" aria-label="Close">' + svg('close') + '</button></div><div>' +
       items.map(function (x) { return '<button class="li" data-page="' + x[0] + '" style="padding:18px 0"><span class="ico">' + svg(x[1]) + '</span><span class="t"><b>' + x[2] + '</b><small>' + x[3] + '</small></span><span class="chev">›</span></button>'; }).join('') +
       '<button class="li" data-back="home" style="padding:18px 0"><span class="ico">' + svg('home') + '</span><span class="t"><b>Back to Home</b></span><span class="chev">›</span></button></div></div></div>';
@@ -429,7 +430,7 @@
       h = ({ overview: vOverview, now: vTimeline, where: vWhere, fam: vFam, shots: vShots, contacts: vContacts, notes: vNotes, big: vBig, prep: vPrep }[UI.tab] || vOverview)(D, S);
     } else {
       if (UI.view === 'wedding') UI.view = 'home';
-      h = ({ home: vHome, weddings: vWeddings, sync: vSync, settings: vSettings, listen: vListen }[UI.view] || vHome)();
+      h = ({ home: vHome, weddings: vWeddings, sync: vSync, settings: vSettings, listen: vListen, camera: vCamera }[UI.view] || vHome)();
     }
     m.innerHTML = h;
     document.getElementById('sh').innerHTML = UI.photo && D && UI.view === 'wedding' ? photoSheet(D, UI.photo) : (SHEET && D && UI.view === 'wedding' ? sheetHtml(D) : '');
@@ -598,6 +599,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     }
     if (b.dataset.wid) { remember(); EDIT = false; UI.view = 'wedding'; UI.wid = b.dataset.wid; UI.tab = 'overview'; UI.group = null; saveUI(); render(false); return; }
     if (b.dataset.wtab) { remember(); SHEET = false; if (b.dataset.wtab === 'more') { SHEET = true; render(true); return; } UI.tab = b.dataset.wtab; UI.group = null; saveUI(); render(false); return; }
+    if (b.dataset.page === 'camera') { remember(); SHEET = false; UI.view = 'camera'; saveUI(); render(false); return; }
     if (b.dataset.page) { remember(); SHEET = false; UI.tab = b.dataset.page; UI.group = null; saveUI(); render(false); return; }
     if (S && b.dataset.seg) { UI.famSeg = b.dataset.seg; saveUI(); render(true); return; }
     if (S && b.dataset.group != null) { remember(); UI.group = b.dataset.group || null; saveUI(); render(false); return; }
@@ -637,6 +639,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
       return;
     }
     if (b.dataset.copy) { var u = b.dataset.copy; try { navigator.clipboard.writeText(u).then(function () { toast('Link copied'); }, function () { prompt('Copy this link', u); }); } catch (x) { prompt('Copy this link', u); } return; }
+    if (b.dataset.cam) { UI.cam = b.dataset.cam; saveUI(); render(true); return; }
     var act = b.dataset.act;
     if (act === 'savecode') {
       var c = normCode(document.getElementById('code').value);
@@ -747,6 +750,57 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     return '<div class="h2">Siri & Shortcuts</div><div class="card"><p class="hint" style="margin-top:0">Make a Shortcut for any of these, then say “Hey Siri, <i>name</i>” or add it to your Home or Lock Screen.</p>' +
       L.map(function (x) { return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span style="flex:1"><b>' + x[1] + '</b><br><small class="hint">' + x[2] + '</small></span><button class="btn" data-copy="' + e(BASE + '#' + x[0]) + '" style="width:auto;min-height:40px;font-size:15px">Copy link</button></div>'; }).join('') +
       '<p class="hint" style="margin-bottom:0"><b>How:</b> open the Shortcuts app → <b>+</b> → Add Action → <b>Open URLs</b> → paste the link → name it (like “Start notes”). On iPhone a Shortcut opens Safari, which keeps its own copy of the app: open this app in Safari once and pair it with the same code.</p></div>';
+  }
+  /* ---------- camera cheat sheet (offline) ---------- */
+var CAM_SETUP={
+  both:[
+    ['Charge 3 or 4 NP-FZ100 batteries','Both bodies use the same battery. A full wedding day on one body usually takes 2 to 3.'],
+    ['Format both cards in the camera','Only after the last wedding is backed up in two places.'],
+    ['Record to both cards at once','Recording Media Settings, then Simultaneous recording of RAW. If one card fails, you still have every photo.'],
+    ['Sync the clock on every body','Set the date and time to the same minute on both cameras (and your second shooter’s). Then the gallery sorts in the right order.'],
+    ['Add your name as the copyright','Copyright Info: Photographer and Copyright set to Gabi Vacc Photography.'],
+    ['Turn the beeps off','Audio signals: Off. Quiet in the ceremony.'],
+    ['Turn the AF light off','AF Illuminator: Off, so no red light during the vows.'],
+    ['Never shoot without a card','Release without Card: Disable.'],
+    ['Highlight warning on','Zebra at 100+ shows blown whites on the dress before you press the shutter.'],
+    ['Anti-flicker on','Anti-flicker Shooting: On. Helps under LED and fluorescent lights in churches and halls (mechanical shutter).'],
+    ['White balance','Auto White Balance is fine because you shoot RAW. Set AWB priority to White for cleaner skin under warm lights, or use about 3200 to 3800K at a dark reception so every frame matches.'],
+    ['Auto ISO with a safe shutter','ISO Auto with ISO AUTO Min. Shutter Speed at Faster, or set it to 1/250 so people never blur.']],
+  a7iii:[
+    ['Use the latest firmware','It adds Real-time Eye AF for people. Check Sony’s support page for the a7 III before wedding season.'],
+    ['Faster card in slot 1','Slot 1 is UHS-II and slot 2 is UHS-I. Put your fastest card in slot 1.'],
+    ['RAW type','Compressed RAW is fine for most of the day and saves space. Use Uncompressed if you like to pull shadows hard.'],
+    ['Focus setup','Focus Mode: AF-C. Focus Area: Wide or Zone for moving moments, Flexible Spot for formals. Face/Eye Priority in AF: On.'],
+    ['Silent shutter','Silent Shooting: On only for quiet ceremony moments. Watch for banding under LED lights and wobble on fast movement. Flash will not fire with it on.']],
+  a7iv:[
+    ['Bigger files (33 MP)','Use fast cards: CFexpress Type A or a V90 SD in slot 1. Both slots are UHS-II.'],
+    ['RAW type','Lossless Compressed RAW keeps full quality in much smaller files than uncompressed.'],
+    ['Focus setup','Focus Mode: AF-C. Focus Area: Tracking Wide for moving moments, Tracking Spot for formals. Face/Eye Priority in AF: On. Face/Eye Subject: Human.'],
+    ['Silent shutter','Shutter Type: Electronic only for quiet ceremony moments. Watch for banding under LED lights and wobble on fast movement. Flash will not fire with it on.'],
+    ['Touch tracking','Touch Function: Touch Tracking lets you tap a face on the screen to follow it.']]};
+var CAM_MOMENTS=[
+  ['Getting ready by the window','A or M','f/1.8 to f/2.8','1/250','Auto ISO (often 400 to 1600)','35 mm or 24 to 70. Turn off room lamps so the light is clean.'],
+  ['Details: rings, dress, invitations','A','f/2.8 to f/4','1/200','As needed','Macro or 85 mm by the window.'],
+  ['First look and wedding party (open shade)','A or M','f/2 to f/2.8','1/500','100 to 400','Find even shade or put the sun behind them.'],
+  ['Outdoor ceremony in bright sun','M','f/2.8 to f/4','1/1000','100','Sun behind the couple, expose for skin (+0.3 to +0.7).'],
+  ['Church ceremony, no flash','M + Auto ISO','f/1.8 to f/2.8','1/200 (1/320 for the kiss and walk out)','Auto up to 6400 to 12800','70 to 200 from the back, 24 to 70 up front. Silent only if no banding.'],
+  ['Family formals','M','f/4 for one row, f/5.6 to f/8 for two rows','1/250','As needed','Focus on a face in the front row. 35 to 50 mm, keep people away from the frame edges.'],
+  ['Couple portraits at golden hour','A or M','f/1.8 to f/2.8','1/500','100 to 400','Backlit, expose for faces. 85 mm for creamy backgrounds.'],
+  ['Blue hour and night portraits','M + flash','f/2.8','1/125','800 to 1600','Off-camera flash at about 1/16 to 1/8 power.'],
+  ['Grand entrance and first dance','M + flash','f/2.8 to f/4','1/125 to 1/160','1600 to 3200','Bounce the flash, TTL at −0.7 to 0. Turn off the exposure preview (Setting Effect) so the viewfinder is not dark.'],
+  ['Toasts and speeches','A or M','f/2.8','1/250','Auto','70 to 200, short bursts for expressions.'],
+  ['Dance floor party','M + flash','f/2.8 to f/4','1/60 to 1/100','3200','Slower shutter with flash keeps some motion and the room lights.'],
+  ['Sparkler exit','M','f/2.8','1/125','3200 to 6400','Sparklers are bright: expose for faces. Flash at −1 to −2, or none.']];
+var CAM_KNOW={
+  a7iii:['24 MP, so files are smaller and faster to edit.','About 610 shots per battery with the viewfinder (Sony’s rating). Real days often get more.','Flash sync up to 1/250. Above that, use High Speed Sync.','Memory recall 1, 2 and 3 on the mode dial: save Ceremony, Portraits and Reception setups.'],
+  a7iv:['33 MP, more room to crop in post.','About 520 shots per battery with the viewfinder (Sony’s rating). Real days often get more.','Flash sync up to 1/250. Above that, use High Speed Sync.','Memory recall 1, 2 and 3 on the mode dial: save Ceremony, Portraits and Reception setups.','Newer menu with a My Menu page: put Silent shutter, Focus Area and Face/Eye Subject there.']};
+  function vCamera() {
+    var cam = UI.cam === 'a7iii' ? 'a7iii' : 'a7iv', L = cam === 'a7iii' ? 'a7 III' : 'a7 IV';
+    var h = '<h1 class="hello">Camera settings</h1><p class="sub">Starting points, not rules. Check faces and the histogram.</p><div class="chips" style="padding:0;margin:10px 0 14px"><button data-cam="a7iii" aria-pressed="' + (cam === 'a7iii') + '">Sony a7 III</button><button data-cam="a7iv" aria-pressed="' + (cam === 'a7iv') + '">Sony a7 IV</button></div>';
+    h += '<div class="h2">Moment by moment</div>' + CAM_MOMENTS.map(function (m) { return '<div class="card" style="padding:14px 16px"><b style="font-size:17px">' + e(m[0]) + '</b><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0;text-align:center">' + [['Mode', m[1]], ['Aperture', m[2]], ['Shutter', m[3]], ['ISO', m[4]]].map(function (x) { return '<div style="border:1px solid var(--line);border-radius:10px;padding:6px 2px"><div style="font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em">' + x[0] + '</div><b style="font-size:14px">' + e(x[1]) + '</b></div>'; }).join('') + '</div><p class="hint" style="margin:0">' + e(m[5]) + '</p></div>'; }).join('');
+    h += '<div class="h2">Set up before the wedding</div><div class="list">' + CAM_SETUP.both.concat(CAM_SETUP[cam]).map(function (x) { return '<div class="li" style="display:block;padding:12px 16px"><b>' + e(x[0]) + '</b><br><small class="hint">' + e(x[1]) + '</small></div>'; }).join('') + '</div>';
+    h += '<div class="h2">Know your ' + L + '</div><div class="card">' + CAM_KNOW[cam].map(function (x) { return '<p style="margin:6px 0">• ' + e(x) + '</p>'; }).join('') + '</div>';
+    return h;
   }
   /* ---------- live weather for the wedding (Open-Meteo, free, no account) ---------- */
   var WX = {};
