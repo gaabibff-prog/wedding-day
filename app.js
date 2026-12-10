@@ -54,7 +54,7 @@
 
 
   /* ---------- state ---------- */
-  var VERSION = 24, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
+  var VERSION = 25, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
   var UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' };
   try { var u0 = JSON.parse(localStorage.getItem('gabi-day-ui') || 'null'); if (u0) { for (var k0 in u0) UI[k0] = u0[k0]; } } catch (e) {}
   if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen', 'camera', 'inq'].indexOf(UI.view) < 0) UI.view = 'home';
@@ -485,7 +485,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
       D.fam.forEach(function (x) { if (S.fam[x.id]) fam[x.id] = true; });
       if (Object.keys(shots).length || Object.keys(fam).length || String(S.notes || '').trim() || ph.length) out.weddings[D.id] = { couple: D.couple, shots: shots, fam: fam, notes: String(S.notes || ''), photos: ph };
     });
-    var iq = INQ.filter(function (x) { return Date.now() - x.at < 30 * 864e5; }); if (iq.length) out.inq = iq.map(function (x) { return { id: x.id, at: x.at, text: x.text, pics: x.pics }; });
+    var iq = INQ.filter(function (x) { return Date.now() - x.at < 30 * 864e5 && !(x.sentAt && Date.now() - x.sentAt > 7 * 864e5); }); if (iq.length) out.inq = iq.map(function (x) { return { id: x.id, at: x.at, text: x.text, pics: x.pics }; });
     if (CALLS.length) out.calls = CALLS.map(function (c) { return { id: c.id, at: c.at, title: c.title, wid: c.wid, text: c.text, mins: c.mins }; });
     if (!Object.keys(out.weddings).length && !CALLS.length && !out.inq) return null;
     return lock(out, CODE, 'results');
@@ -559,7 +559,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
         if (f) return gfetch('https://www.googleapis.com/upload/drive/v3/files/' + f.id + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'text/plain' }, body: text });
         var bd = 'gabi' + Date.now(), body = '--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: 'Gabi Wedding Day - from phone.txt', mimeType: 'text/plain' }) + '\r\n--' + bd + '\r\nContent-Type: text/plain\r\n\r\n' + text + '\r\n--' + bd + '--';
         return gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: body });
-      }).then(function () { sent = true; });
+      }).then(function () { sent = true; var ch = false; INQ.forEach(function (x) { if (!x.sentAt) { x.sentAt = Date.now(); ch = true; } }); if (ch) put('inq', INQ); });
     }).then(function () {
       try { localStorage.setItem('gabi-day-lastsync', String(Date.now())); } catch (x) {}
       SYNCING = false; render(false);
@@ -770,14 +770,14 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     if (INQD.pics.length) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + INQD.pics.map(function (d, i) { return '<div style="position:relative"><img src="' + d + '" alt="Screenshot ' + (i + 1) + '" style="width:72px;height:72px;object-fit:cover;border-radius:10px;display:block"><button class="btn" data-act="inqpicdel" data-i="' + i + '" aria-label="Remove screenshot" style="position:absolute;top:-6px;right:-6px;min-height:0;width:28px;height:28px;padding:0;border-radius:50%">✕</button></div>'; }).join('') + '</div>';
     h += '<div class="btns" style="margin-top:12px">' + (INQD.pics.length < 4 ? '<button class="btn" data-act="inqpics">' + (INQD.pics.length ? 'Add another screenshot' : '📸 Add screenshots') + '</button>' : '') + '<button class="btn dark" data-act="inqsync">Save & sync now</button><button class="btn" data-act="inqsave">Save for later</button></div>';
     h += '<p class="hint" style="margin-bottom:0">You can also copy a screenshot (in Photos: Share → Copy Photo), then tap the box above and Paste. On Android you can share a screenshot straight here: Share → Wedding Day.</p></div>';
-    if (INQ.length) h += '<div class="h2">Saved on this phone</div><div class="list">' + INQ.slice().reverse().map(function (x) { var t = String(x.text || '').split('\n')[0] || 'Screenshot'; return '<div class="li" style="display:flex;align-items:center;gap:10px"><span class="t" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + e(t.slice(0, 60)) + (x.pics && x.pics.length ? ' · 📸 ' + x.pics.length : '') + '<br><small class="hint">' + (ls > x.at ? 'Sent ✓ In your main app: Home → Check my phone' : 'Not sent yet · tap Sync') + '</small></span><button class="btn" data-act="inqdel" data-id="' + e(x.id) + '" aria-label="Delete" style="min-height:0;padding:6px 10px">✕</button></div>'; }).join('') + '</div><p class="hint">Saved inquiries are sent with every Sync for 30 days. Your main app skips ones it already read.</p>';
+    if (INQ.length) h += '<div class="h2">Saved on this phone</div><div class="list">' + INQ.slice().reverse().map(function (x) { var t = String(x.text || '').split('\n')[0] || 'Screenshot'; return '<div class="li" style="display:flex;align-items:center;gap:10px"><span class="t" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + e(t.slice(0, 60)) + (x.pics && x.pics.length ? ' · 📸 ' + x.pics.length : '') + '<br><small class="hint">' + (x.sentAt || ls > x.at ? 'Sent ✓ In your main app: Home → Check my phone' : 'Not sent yet · tap Sync') + '</small></span><button class="btn" data-act="inqdel" data-id="' + e(x.id) + '" aria-label="Delete" style="min-height:0;padding:6px 10px">✕</button></div>'; }).join('') + '</div><p class="hint">Saved inquiries keep going out with each Sync for a week after they’re first sent, in case your main app hasn’t read them yet. It skips ones it already read.</p>';
     return h;
   }
   function inqPics() {
     var inp = document.getElementById('file'); inp.value = ''; inp.accept = 'image/*'; inp.multiple = true;
     inp.onchange = function () {
       var fs = [].slice.call(inp.files || []); inp.accept = ''; inp.multiple = false; if (!fs.length) return;
-      Promise.all(fs.slice(0, 4 - INQD.pics.length).map(function (f) { return shrink(f, 2000); })).then(function (list) { list.forEach(function (x) { INQD.pics.push(x.data); }); saveInqD(); render(true); }, function () { toast('Could not read that picture.'); });
+      Promise.all(fs.slice(0, 4 - INQD.pics.length).map(function (f) { return shrink(f, 1600); })).then(function (list) { list.forEach(function (x) { INQD.pics.push(x.data); }); saveInqD(); render(true); }, function () { toast('Could not read that picture.'); });
     };
     inp.click();
   }
