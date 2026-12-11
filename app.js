@@ -54,7 +54,7 @@
 
 
   /* ---------- state ---------- */
-  var VERSION = 25, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
+  var VERSION = 26, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
   var UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' };
   try { var u0 = JSON.parse(localStorage.getItem('gabi-day-ui') || 'null'); if (u0) { for (var k0 in u0) UI[k0] = u0[k0]; } } catch (e) {}
   if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen', 'camera', 'inq'].indexOf(UI.view) < 0) UI.view = 'home';
@@ -508,7 +508,8 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
   /* ---------- Google Drive sync (both directions, one tap) ---------- */
   var CLIENT_ID = '973265022633-aadpqn0c7o6tjq5difdhngsvuj8ninhm.apps.googleusercontent.com';
   var SCOPES = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
-  var TOK = null, TOKEXP = 0, SYNCING = false;
+  var NONE = false, TOK = null, TOKEXP = 0, SYNCING = false, SWITCH = false;
+  function acct() { try { return localStorage.getItem('gabi-day-acct') || ''; } catch (x) { return ''; } }
   function gis() {
     if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
     return new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = function () { res(); }; sc.onerror = function () { rej(new Error('Could not reach Google. Check your signal and try again.')); }; document.head.appendChild(sc); });
@@ -522,7 +523,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
           else rej(new Error('Google sign-in did not finish.'));
         }, error_callback: function (er) { rej(new Error(er && er.type === 'popup_closed' ? 'Sign-in was closed. Tap Sync again.' : 'Google sign-in did not finish. Tap Sync again.')); } });
         var picked = false; try { picked = sessionStorage.getItem('gabi-day-picked') === '1'; } catch (x) {}
-        tc.requestAccessToken({ prompt: picked ? '' : 'select_account' }); try { sessionStorage.setItem('gabi-day-picked', '1'); } catch (x) {}
+        tc.requestAccessToken({ prompt: picked && !SWITCH ? '' : 'select_account' }); SWITCH = false; try { sessionStorage.setItem('gabi-day-picked', '1'); } catch (x) {}
       });
     });
   }
@@ -541,9 +542,9 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     if (SYNCING) return;
     if (!navigator.onLine) { toast('No signal right now. Sync when you have service.'); return; }
     SYNCING = true; render(true);
-    var got = 0, sent = false;
-    token().then(function () { return listFiles("name contains 'Gabi Wedding Day - to phone'"); }).then(function (fs) {
-      if (!fs.length) return;
+    var got = 0, sent = false; NONE = false;
+    token().then(function () { return gfetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (r) { return r.json(); }).then(function (j) { var a = j && j.user && j.user.emailAddress; if (a) { if (a !== acct()) { try { localStorage.removeItem('gabi-day-lastin'); } catch (x) {} } try { localStorage.setItem('gabi-day-acct', a); } catch (x) {} } }).catch(function () {}); }).then(function () { return listFiles("name contains 'Gabi Wedding Day - to phone'"); }).then(function (fs) {
+      if (!fs.length) { NONE = true; return; }
       var bOf = function (f) { var m = / - ([a-z0-9]+) - (\d+) of (\d+)\.txt$/.exec(f.name); return m ? { b: m[1], i: +m[2], n: +m[3] } : { b: f.id, i: 1, n: 1 }; };
       var top = bOf(fs[0]), parts = fs.filter(function (f) { return bOf(f).b === top.b; }).sort(function (a, b) { return bOf(a).i - bOf(b).i; });
       var seen = null; try { seen = localStorage.getItem('gabi-day-lastin'); } catch (x) {}
@@ -563,14 +564,17 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     }).then(function () {
       try { localStorage.setItem('gabi-day-lastsync', String(Date.now())); } catch (x) {}
       SYNCING = false; render(false);
+      if (NONE) { toast('Nothing from your main app in ' + (acct() || 'this') + ' Google Drive. Tap Switch account and pick the account your main app saves to.'); return; }
       toast('✓ Synced' + (got ? ' · ' + got + ' wedding' + (got === 1 ? '' : 's') + ' updated' : ' · weddings up to date') + (sent ? ' · checkmarks sent' : ''));
     }).catch(function (err) { SYNCING = false; render(true); toast(err && err.message ? err.message : 'Sync did not finish. Try again.'); });
   }
   function lastSync() { var t = 0; try { t = +localStorage.getItem('gabi-day-lastsync') || 0; } catch (x) {} return t ? new Date(t).toLocaleString() : 'never'; }
   function syncCard() {
     return '<div class="card"><div style="display:flex;align-items:center;gap:12px"><span class="ico">' + svg('sync') + '</span><div style="flex:1"><b style="font-size:18px">Sync with Google Drive</b><div class="sub">Last synced: ' + e(lastSync()) + '</div></div></div>' +
-      '<p class="hint">Gets the weddings you sent from your main app, and sends your checkmarks, notes and photo notes back. When Google asks, pick the same account your main app uses (gaabibff).</p>' +
-      '<button class="btn dark" data-act="sync"' + (SYNCING ? ' disabled' : '') + '>' + (SYNCING ? 'Syncing…' : 'Sync now') + '</button></div>';
+      '<p class="hint">Gets the weddings you sent from your main app, and sends your checkmarks, notes and photo notes back. Pick the same Google account your main app saves to.</p>' +
+      (acct() ? '<p class="hint" style="margin-top:-4px">Signed in as <b>' + e(acct()) + '</b></p>' : '') +
+      '<button class="btn dark" data-act="sync"' + (SYNCING ? ' disabled' : '') + '>' + (SYNCING ? 'Syncing…' : 'Sync now') + '</button>' +
+      '<button class="btn" data-act="syncswitch" style="margin-top:8px"' + (SYNCING ? ' disabled' : '') + '>Switch Google account</button></div>';
   }
 
   /* ---------- keep the screen on ---------- */
@@ -654,6 +658,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     if (act === 'changecode') { if (confirm('Change the pairing code? Your weddings stay on this phone.')) { CODE = null; del('code'); render(false); } return; }
     if (act === 'wipe') { if (confirm('Remove all weddings, checkmarks and notes from this phone? Your main app keeps everything.')) { WEDS = []; ST = {}; MADE = ''; UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' }; saveUI(); Promise.all([del('weddings'), del('state'), del('made')]).then(function () { render(false); toast('Removed from this phone'); }); } return; }
     if (act === 'sync') { syncNow(); return; }
+    if (act === 'syncswitch') { TOK = null; TOKEXP = 0; SWITCH = true; syncNow(); return; }
     if (act === 'recstart') { recStart(); return; }
     if (act === 'recpause') { recPause(); return; }
     if (act === 'recstop') { recStop(); return; }
