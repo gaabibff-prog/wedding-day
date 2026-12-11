@@ -54,7 +54,7 @@
 
 
   /* ---------- state ---------- */
-  var VERSION = 27, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
+  var VERSION = 28, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
   var UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' };
   try { var u0 = JSON.parse(localStorage.getItem('gabi-day-ui') || 'null'); if (u0) { for (var k0 in u0) UI[k0] = u0[k0]; } } catch (e) {}
   if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen', 'camera', 'inq'].indexOf(UI.view) < 0) UI.view = 'home';
@@ -157,7 +157,7 @@
       h += '<div class="card"><p class="sub" style="margin-top:0;font-size:17px">Load your next wedding when you’re ready.</p><div class="btns"><button class="btn dark" data-act="load">Load weddings</button></div></div>';
     }
     var nc = CALLS.length; h += '<button class="card" data-view="listen" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">🎧</span><span style="flex:1"><b style="font-size:17px">Listen & take notes</b><br><span class="hint" style="margin:0">' + (REC.on ? '<b style="color:var(--warn)">● Recording now</b>' : nc ? nc + ' recording' + (nc === 1 ? '' : 's') + ' on this phone · Sync to get notes' : 'For calls on speaker and meetings. Claude writes the notes.') + '</span></span><span class="chev">›</span></button>';
-    var ni = INQ.length; h += '<button class="card" data-view="inq" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">📸</span><span style="flex:1"><b style="font-size:17px">New inquiry</b><br><small class="hint">' + (ni ? ni + ' saved · sent to your main app when you Sync' : 'Add a screenshot or paste a message. Claude fills it in and writes your reply in your main app.') + '</small></span><span style="color:var(--icon)">›</span></button>';
+    var ni = INQ.length; if (inqOn() || INQ.some(function (x) { return !x.sentAt; })) h += '<button class="card" data-view="inq" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">📸</span><span style="flex:1"><b style="font-size:17px">New inquiry</b><br><small class="hint">' + (ni ? ni + ' saved · sent to your main app when you Sync' : 'Add a screenshot or paste a message. Claude fills it in and writes your reply in your main app.') + '</small></span><span style="color:var(--icon)">›</span></button>';
     h += '<button class="card" data-view="camera" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">📷</span><span style="flex:1"><b style="font-size:17px">Camera settings</b><br><span class="hint" style="margin:0">Your Sony a7 III and a7 IV cheat sheet, works with no signal</span></span><span class="chev">›</span></button>';
     var locs = [];
     up.slice(0, 6).forEach(function (D) { (D.stops || []).forEach(function (x) { if (x.addr && locs.length < 8) locs.push({ addr: x.addr, name: x.name, couple: D.couple }); }); });
@@ -186,9 +186,11 @@
       '<div class="card"><b>1. Get weddings</b><p class="hint">In your main app tap <b>📲 Send to my Day-of app</b>, then tap below and pick the file.</p><button class="btn dark" data-act="load">Load weddings</button>' + (MADE ? '<p class="hint" style="margin-bottom:0">Last file: sent ' + e(MADE) + '.</p>' : '') + '</div>' +
       '<div class="card"><b>2. After the wedding</b><p class="hint">Send your checkmarks and notes back. In your main app tap <b>Load Day-of app results</b> and pick the file.</p><button class="btn" data-act="sendback">Send checkmarks & notes back</button></div>';
   }
+  function inqOn() { try { return localStorage.getItem('gabi-day-inq') === '1'; } catch (x) { return false; } }
   function vSettings() {
     return '<h1 class="hello">Settings</h1><div class="list" style="margin-top:14px">' +
       ('wakeLock' in navigator ? '<button class="li" data-act="wake"><span class="ico">' + svg('sun') + '</span><span class="t"><b>Keep screen on</b><small>' + (WL ? 'On while the app is open' : 'Off') + '</small></span></button>' : '') +
+      '<button class="li" data-act="inqtoggle"><span class="ico">' + svg('gear') + '</span><span class="t"><b>Show New inquiry on Home</b><small>' + (inqOn() ? 'On' : 'Off') + ' · for adding inquiry screenshots from your phone</small></span></button>' +
       '<button class="li" data-act="changecode"><span class="ico">' + svg('gear') + '</span><span class="t"><b>Change pairing code</b><small>Your weddings stay on this phone</small></span></button>' +
       '<button class="li" data-act="wipe"><span class="ico" style="color:var(--warn)">' + svg('close') + '</span><span class="t"><b style="color:var(--warn)">Remove all weddings from this phone</b><small>Your main app keeps everything</small></span></button></div>' +
       shortcutsHtml() + '<p class="hint">Everything is stored only on this phone. App version ' + VERSION + '.</p>' + installHint();
@@ -663,6 +665,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     if (act === 'edit') { EDIT = !EDIT; render(true); return; }
     if (act === 'changecode') { if (confirm('Change the pairing code? Your weddings stay on this phone.')) { CODE = null; del('code'); render(false); } return; }
     if (act === 'wipe') { if (confirm('Remove all weddings, checkmarks and notes from this phone? Your main app keeps everything.')) { WEDS = []; ST = {}; MADE = ''; UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' }; saveUI(); Promise.all([del('weddings'), del('state'), del('made')]).then(function () { render(false); toast('Removed from this phone'); }); } return; }
+    if (act === 'inqtoggle') { try { localStorage.setItem('gabi-day-inq', inqOn() ? '0' : '1'); } catch (x) {} render(true); toast(inqOn() ? 'New inquiry is back on Home' : 'New inquiry hidden from Home'); return; }
     if (act === 'sync') { syncNow(); return; }
     if (act === 'syncswitch') { TOK = null; TOKEXP = 0; SWITCH = true; syncNow(); return; }
     if (act === 'recstart') { recStart(); return; }
@@ -766,7 +769,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     saveUI(); render(false); return true;
   }
   function shortcutsHtml() {
-    var L = [['listen', 'Start notes', 'Opens Listen & take notes'], ['today', 'Today’s wedding', 'Opens today’s wedding in Big view, or your next one'], ['sync', 'Sync weddings', 'Opens Sync'], ['inquiry', 'New inquiry', 'Opens New inquiry to add a screenshot or paste a message']];
+    var L = [['listen', 'Start notes', 'Opens Listen & take notes'], ['today', 'Today’s wedding', 'Opens today’s wedding in Big view, or your next one'], ['sync', 'Sync weddings', 'Opens Sync'], ].concat(inqOn() ? [['inquiry', 'New inquiry', 'Opens New inquiry to add a screenshot or paste a message']] : []);
     return '<div class="h2">Siri & Shortcuts</div><div class="card"><p class="hint" style="margin-top:0">Make a Shortcut for any of these, then say “Hey Siri, <i>name</i>” or add it to your Home or Lock Screen.</p>' +
       L.map(function (x) { return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><span style="flex:1"><b>' + x[1] + '</b><br><small class="hint">' + x[2] + '</small></span><button class="btn" data-copy="' + e(BASE + '#' + x[0]) + '" style="width:auto;min-height:40px;font-size:15px">Copy link</button></div>'; }).join('') +
       '<p class="hint" style="margin-bottom:0"><b>How:</b> open the Shortcuts app → <b>+</b> → Add Action → <b>Open URLs</b> → paste the link → name it (like “Start notes”). On iPhone a Shortcut opens Safari, which keeps its own copy of the app: open this app in Safari once and pair it with the same code.</p></div>';
