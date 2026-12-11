@@ -1,6 +1,6 @@
 /* Offline support: the app opens straight from the phone, with or without signal.
    With signal, newer files download quietly in the background and are used next time. */
-const CACHE = 'gabi-day-v27';
+const CACHE = 'gabi-day-v28';
 const FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

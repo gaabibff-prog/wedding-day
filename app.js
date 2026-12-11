@@ -54,7 +54,7 @@
 
 
   /* ---------- state ---------- */
-  var VERSION = 26, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
+  var VERSION = 27, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
   var UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' };
   try { var u0 = JSON.parse(localStorage.getItem('gabi-day-ui') || 'null'); if (u0) { for (var k0 in u0) UI[k0] = u0[k0]; } } catch (e) {}
   if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen', 'camera', 'inq'].indexOf(UI.view) < 0) UI.view = 'home';
@@ -536,7 +536,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
       });
   }
   var API = 'https://www.googleapis.com/drive/v3/files';
-  function listFiles(q) { return gfetch(API + '?q=' + encodeURIComponent(q + ' and trashed = false') + '&orderBy=modifiedTime%20desc&pageSize=50&spaces=drive&fields=files(id,name,modifiedTime)').then(function (r) { return r.json(); }).then(function (j) { return j.files || []; }); }
+  function listFiles(q) { return gfetch(API + '?q=' + encodeURIComponent(q + ' and trashed = false') + '&orderBy=modifiedTime%20desc&pageSize=50&spaces=drive&fields=files(id,name,modifiedTime,owners(emailAddress,me))').then(function (r) { return r.json(); }).then(function (j) { return j.files || []; }); }
   function findFile(q) { return gfetch(API + '?q=' + encodeURIComponent(q + ' and trashed = false') + '&orderBy=modifiedTime%20desc&pageSize=1&spaces=drive&fields=files(id,name,modifiedTime)').then(function (r) { return r.json(); }).then(function (j) { return (j.files || [])[0] || null; }); }
   function syncNow() {
     if (SYNCING) return;
@@ -545,6 +545,7 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
     var got = 0, sent = false; NONE = false;
     token().then(function () { return gfetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (r) { return r.json(); }).then(function (j) { var a = j && j.user && j.user.emailAddress; if (a) { if (a !== acct()) { try { localStorage.removeItem('gabi-day-lastin'); } catch (x) {} } try { localStorage.setItem('gabi-day-acct', a); } catch (x) {} } }).catch(function () {}); }).then(function () { return listFiles("name contains 'Gabi Wedding Day - to phone'"); }).then(function (fs) {
       if (!fs.length) { NONE = true; return; }
+      var mo = (fs[0].owners || []).filter(function (o) { return !o.me && o.emailAddress; })[0]; try { if (mo) localStorage.setItem('gabi-day-mainacct', mo.emailAddress); else localStorage.removeItem('gabi-day-mainacct'); } catch (x) {}
       var bOf = function (f) { var m = / - ([a-z0-9]+) - (\d+) of (\d+)\.txt$/.exec(f.name); return m ? { b: m[1], i: +m[2], n: +m[3] } : { b: f.id, i: 1, n: 1 }; };
       var top = bOf(fs[0]), parts = fs.filter(function (f) { return bOf(f).b === top.b; }).sort(function (a, b) { return bOf(a).i - bOf(b).i; });
       var seen = null; try { seen = localStorage.getItem('gabi-day-lastin'); } catch (x) {}
@@ -556,10 +557,15 @@ function stampNow() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); 
         .then(function () { try { localStorage.setItem('gabi-day-lastin', top.b + '@' + fs[0].modifiedTime); } catch (x) {} });
     }).then(buildResults).then(function (text) {
       if (!text) return;
-      return findFile("name = 'Gabi Wedding Day - from phone.txt'").then(function (f) {
+      return findFile("name = 'Gabi Wedding Day - from phone.txt' and 'me' in owners").then(function (f) {
         if (f) return gfetch('https://www.googleapis.com/upload/drive/v3/files/' + f.id + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'text/plain' }, body: text });
         var bd = 'gabi' + Date.now(), body = '--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: 'Gabi Wedding Day - from phone.txt', mimeType: 'text/plain' }) + '\r\n--' + bd + '\r\nContent-Type: text/plain\r\n\r\n' + text + '\r\n--' + bd + '--';
         return gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: body });
+      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (j) {
+        var to = ''; try { to = localStorage.getItem('gabi-day-mainacct') || ''; } catch (x) {}
+        if (!to || !j || !j.id) return; var key = j.id + '>' + to.toLowerCase(), done = ''; try { done = localStorage.getItem('gabi-day-sharedback') || ''; } catch (x) {}
+        if (done === key) return;
+        return gfetch('https://www.googleapis.com/drive/v3/files/' + j.id + '/permissions?sendNotificationEmail=false', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'user', role: 'reader', emailAddress: to }) }).then(function () { try { localStorage.setItem('gabi-day-sharedback', key); } catch (x) {} });
       }).then(function () { sent = true; var ch = false; INQ.forEach(function (x) { if (!x.sentAt) { x.sentAt = Date.now(); ch = true; } }); if (ch) put('inq', INQ); });
     }).then(function () {
       try { localStorage.setItem('gabi-day-lastsync', String(Date.now())); } catch (x) {}
