@@ -54,7 +54,7 @@
 
 
   /* ---------- state ---------- */
-  var VERSION = 28, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
+  var VERSION = 29, PHOTOS = {}, ALERT = 10, BEEP = null, EDIT = false, SHEET = false, CODE = null, WEDS = [], MADE = '', ST = {};
   var UI = { view: 'home', wid: null, tab: 'overview', page: '', group: null, famSeg: 'todo' };
   try { var u0 = JSON.parse(localStorage.getItem('gabi-day-ui') || 'null'); if (u0) { for (var k0 in u0) UI[k0] = u0[k0]; } } catch (e) {}
   if (['home', 'weddings', 'sync', 'settings', 'wedding', 'listen', 'camera', 'inq'].indexOf(UI.view) < 0) UI.view = 'home';
@@ -157,7 +157,7 @@
       h += '<div class="card"><p class="sub" style="margin-top:0;font-size:17px">Load your next wedding when you’re ready.</p><div class="btns"><button class="btn dark" data-act="load">Load weddings</button></div></div>';
     }
     var nc = CALLS.length; h += '<button class="card" data-view="listen" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">🎧</span><span style="flex:1"><b style="font-size:17px">Listen & take notes</b><br><span class="hint" style="margin:0">' + (REC.on ? '<b style="color:var(--warn)">● Recording now</b>' : nc ? nc + ' recording' + (nc === 1 ? '' : 's') + ' on this phone · Sync to get notes' : 'For calls on speaker and meetings. Claude writes the notes.') + '</span></span><span class="chev">›</span></button>';
-    var ni = INQ.length; if (inqOn() || INQ.some(function (x) { return !x.sentAt; })) h += '<button class="card" data-view="inq" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">📸</span><span style="flex:1"><b style="font-size:17px">New inquiry</b><br><small class="hint">' + (ni ? ni + ' saved · sent to your main app when you Sync' : 'Add a screenshot or paste a message. Claude fills it in and writes your reply in your main app.') + '</small></span><span style="color:var(--icon)">›</span></button>';
+    var ni = INQ.length; if (inqOn()) h += '<button class="card" data-view="inq" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">📸</span><span style="flex:1"><b style="font-size:17px">New inquiry</b><br><small class="hint">' + (ni ? ni + ' saved · sent to your main app when you Sync' : 'Add a screenshot or paste a message. Claude fills it in and writes your reply in your main app.') + '</small></span><span style="color:var(--icon)">›</span></button>';
     h += '<button class="card" data-view="camera" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><span style="font-size:28px">📷</span><span style="flex:1"><b style="font-size:17px">Camera settings</b><br><span class="hint" style="margin:0">Your Sony a7 III and a7 IV cheat sheet, works with no signal</span></span><span class="chev">›</span></button>';
     var locs = [];
     up.slice(0, 6).forEach(function (D) { (D.stops || []).forEach(function (x) { if (x.addr && locs.length < 8) locs.push({ addr: x.addr, name: x.name, couple: D.couple }); }); });
